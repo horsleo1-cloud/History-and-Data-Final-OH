@@ -1,0 +1,65 @@
+# Italy: national consolidation and colonial acquisitions, black and white.
+
+#  Imports 
+import matplotlib.pyplot as plt   # draws chart
+import numpy as np                # numbers
+import pandas as pd               # reads the CSV
+
+#  Settings and data file
+csv_file = "tc2018.csv"   #  data file path
+START, END = 1850, 1914   # first and last year shown on the chart
+GAINER = 325           # Correlates of War code for Italy (matches the gainer column)
+
+#  Load the data 
+df = pd.read_csv(csv_file)
+
+for col in ("gainer", "gaintype", "procedur", "indep", "year"):
+    df[col] = pd.to_numeric(df[col], errors="coerce")
+
+
+g = df[(df["gainer"] == GAINER) & (df["indep"] == 0)
+       & df["procedur"].isin([1, 2, 3, 5, 6]) & df["year"].between(START, END)]
+
+
+years = np.arange(START, END + 1)
+
+home = g[g["gaintype"] == 1].groupby("year").size().reindex(years, fill_value=0)
+colo = g[g["gaintype"] == 0].groupby("year").size().reindex(years, fill_value=0)
+
+
+fig, ax = plt.subplots(figsize=(11, 5))   # one chart, 11 x 5 inches
+
+ax.bar(years, home, facecolor="white", edgecolor="black", hatch="////", linewidth=0.8,
+       label="Homeland acquisitions (national consolidation)")
+ax.bar(years, colo, bottom=home, facecolor="black", edgecolor="black",
+       label="Colonial acquisitions")
+
+
+ymax = max((home + colo).max(), 1)   # tallest stacked bar
+ax.set_ylim(0, ymax * 1.45)
+#annexation of Rome
+ax.axvline(1870, color="black", linestyle="--", linewidth=1)
+ax.annotate('Rome annexed, 1870', (1870, ymax * 1.38), xytext=(4, 0), textcoords="offset points",
+            fontsize=9, color="black", va="top", ha="left")
+
+#Main Colonial acktivities begin
+ax.axvline(1885, color="black", linestyle="--", linewidth=1)
+ax.annotate('Main colonial activity\nbegins, 1885', (1885, ymax * 1.38), xytext=(4, 0), textcoords="offset points",
+            fontsize=9, color="black", va="top", ha="left")
+
+
+#  Labels
+ax.set_xlabel("Year")
+ax.set_ylabel("Acquisitions")
+ax.set_title(f"Italy: national consolidation and colonial acquisitions ({START}–{END})")
+# Legend placed below the chart so it never covers the bars.
+ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2)
+ax.yaxis.set_major_locator(plt.MaxNLocator(integer=True))   # whole-number y-axis ticks
+ax.spines[["top", "right"]].set_visible(False)              # remove the top and right borders
+ax.yaxis.grid(True, color="0.85")                           # light grey horizontal grid lines
+ax.set_axisbelow(True)                                  
+
+# Save and show
+fig.tight_layout()                                          # trim extra white space
+fig.savefig("bw_italy_consolidation_then_empire.png", dpi=200)   # saves a PNG next to the script
+plt.show()                                                  # displays the chart
