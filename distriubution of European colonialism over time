@@ -1,0 +1,73 @@
+# chart of European colonial acquisitions, 1816-1914.
+# 1. Imports
+import matplotlib.pyplot as plt   # draws the chart
+import numpy as np                # number arrays (used for the list of years)
+import pandas as pd               # reads and filters the CSV
+
+# 2. Settings you can change 
+csv_file = "tc2018.csv"   # file path
+START, END = 1816, 1914   # first and last year shown
+BIN = "year"              # "year" = one bar per year; "decade" = one bar per decade
+SHADE = (1880, 1899)      # period to highlight on the yearly chart;
+
+# Correlates of War codes for the European colonial powers: UK, Netherlands, Belgium,
+# France, Spain, Portugal, Germany, Italy, Sweden, Denmark.
+# Russia and Austria-Hungary are not included: the dataset codes their expansion as homeland consolidation
+EUROPEAN = {200, 210, 211, 220, 230, 235, 255, 325, 380, 390}
+
+#  3. Load the data 
+df = pd.read_csv(csv_file)
+# Convert the columns we use to numbers; unreadable values (such as ".") become NaN.
+for col in ("gainer", "gaintype", "indep", "year"):
+    df[col] = pd.to_numeric(df[col], errors="coerce")
+
+# 4. Select colonial acquisitions
+#   gainer in EUROPEAN    the gaining side is a European colonial powers
+#   gaintype == 0        the land was treated as a dependency (a colony), not homeland consolidation
+#   indep == 0           exclude independences
+#   year between START, END, the years on the chart
+colonial = df[df["gainer"].isin(EUROPEAN) & (df["gaintype"] == 0) & (df["indep"] == 0)
+              & df["year"].between(START, END)]
+print(f"{len(colonial)} European colonial acquisitions, {START}-{END}")   # quick check
+
+# 5. Draw the chart 
+fig, ax = plt.subplots(figsize=(11, 5))   # one chart, 11 x 5 inches
+if BIN == "year":
+    # One bar per year. reindex(..., fill_value=0) keeps years with no acquisitions as 0.
+    years = np.arange(START, END + 1)
+    counts = colonial.groupby("year").size().reindex(years, fill_value=0)
+    if SHADE:
+        # Light grey band behind the bars for the highlighted period, labeled with its total.
+        ax.axvspan(SHADE[0] - 0.5, SHADE[1] + 0.5, facecolor="0.88", edgecolor="none",
+                   label=f"{SHADE[0]}–{SHADE[1]}: {int(counts.loc[SHADE[0]:SHADE[1]].sum())} acquisitions")
+    ax.bar(years, counts, width=0.85, facecolor="black", edgecolor="black")
+    xlabel = "Year"
+else:
+    # One bar per decade. year // 10 * 10 turns 1887 into 1880.
+    decade = (colonial["year"] // 10) * 10
+    decades = np.arange(START // 10 * 10, END // 10 * 10 + 1, 10)
+    counts = colonial.groupby(decade).size().reindex(decades, fill_value=0)
+    labels = [f"{d}s" for d in decades]            # tick labels such as "1880s"
+    if END % 10 != 9:                              # the last decade is partial (e.g. 1910-14)
+        labels[-1] = f"{decades[-1]}–{str(END)[-2:]}"
+    ax.bar(np.arange(len(decades)), counts, facecolor="black", edgecolor="black")
+    ax.set_xticks(np.arange(len(decades)))
+    ax.set_xticklabels(labels)
+    for i, v in enumerate(counts):                 # print each bar's count above it
+        ax.text(i, v + 0.8, str(int(v)), ha="center", fontsize=9, color="black")
+    xlabel = "Decade"
+
+# 6. Labels, legend and fit
+ax.set_xlabel(xlabel)
+ax.set_ylabel("Colonial acquisitions")
+ax.set_title(f"European colonial acquisitions, {START}–{END}")
+if BIN == "year" and SHADE:
+    ax.legend(frameon=True, facecolor="white", edgecolor="black", loc="upper left")
+ax.spines[["top", "right"]].set_visible(False)   # remove the top and right borders
+ax.yaxis.grid(True, color="0.85")                # light grey horizontal grid lines
+ax.set_axisbelow(True)                           # draw the grid behind the bars
+
+#  7. Save and show 
+fig.tight_layout()                               # trim extra white space
+fig.savefig(f"bw_european_colonization_{START}_{END}.png", dpi=200)   # saves a PNG
+plt.show()                                       # displays the chart
