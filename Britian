@@ -1,0 +1,56 @@
+#  Imports 
+import matplotlib.pyplot as plt   # draws chart
+import numpy as np                # numbes
+import pandas as pd               # reads the CSV
+
+# Settings you can change 
+csv_file = "tc2018.csv"   # file path
+START, END = 1850, 1914   # first and last year shown on the chart
+GAINER = 200           # Correlates of War code for Britain (matches the gainer column)
+
+# Load the data
+df = pd.read_csv(csv_file)
+
+for col in ("gainer", "gaintype", "procedur", "indep", "year"):
+    df[col] = pd.to_numeric(df[col], errors="coerce")
+
+#selects the rows to count
+g = df[(df["gainer"] == GAINER) & (df["indep"] == 0)
+       & df["procedur"].isin([1, 2, 3, 5, 6]) & df["year"].between(START, END)]
+
+#  Count acquisitions per year
+years = np.arange(START, END + 1)  
+home = g[g["gaintype"] == 1].groupby("year").size().reindex(years, fill_value=0)
+colo = g[g["gaintype"] == 0].groupby("year").size().reindex(years, fill_value=0)
+
+#  Draw the bars
+fig, ax = plt.subplots(figsize=(11, 5))  #chart
+# Homeland acquisitions: white bars with black lines.
+# Colonial acquisitions: black bars stacked on top of the homeland bars
+ax.bar(years, home, facecolor="white", edgecolor="black", hatch="////", linewidth=0.8,
+       label="Homeland acquisitions (national consolidation)")
+ax.bar(years, colo, bottom=home, facecolor="black", edgecolor="black",
+       label="Colonial acquisitions")
+
+# Leave empty space above the tallest bar for the text labels.
+ymax = max((home + colo).max(), 1) 
+ax.set_ylim(0, ymax * 1.45)
+
+
+
+# Labels, 
+ax.set_xlabel("Year")
+ax.set_ylabel("Acquisitions")
+ax.set_title(f"Britain: national consolidation and colonial acquisitions ({START}–{END})")
+# Legend placed below the chart
+ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2)
+ax.yaxis.set_major_locator(plt.MaxNLocator(integer=True))   # whole-number y-axis ticks
+ax.spines[["top", "right"]].set_visible(False)              # remove the top and right borders
+ax.yaxis.grid(True, color="0.85")                           
+ax.set_axisbelow(True)                                      # draws the grid behind the bars
+
+# Save and show
+fig.tight_layout()                                          # trim white space
+fig.savefig("bw_britain_consolidation_then_empire.png", dpi=200)   # saves a PNG next to the script
+plt.show()                                                  # displays the chart
+
