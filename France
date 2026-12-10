@@ -1,0 +1,66 @@
+
+
+#  Imports
+import matplotlib.pyplot as plt   # draws the chart
+import numpy as np                # number arrays (used for the list of years)
+import pandas as pd               # reads the CSV
+
+#  Settings
+csv_file = "tc2018.csv"   # filepath
+START, END = 1850, 1914   # first and last year shown on the chart
+GAINER = 220           # Correlates of War code for France (matches the "gainer" column)
+
+#  Load the data
+df = pd.read_csv(csv_file)
+for col in ("gainer", "gaintype", "procedur", "indep", "year"):
+    df[col] = pd.to_numeric(df[col], errors="coerce")
+
+#  Select the rows to count
+# Keep only acquisitions by France within the chosen years:
+#   year between START, END    -> the years on the chart
+g = df[(df["gainer"] == GAINER) & (df["indep"] == 0)
+       & df["procedur"].isin([1, 2, 3, 5, 6]) & df["year"].between(START, END)]
+
+# Count acquisitions per year
+years = np.arange(START, END + 1)   # every year in the range, including years with no rows
+# empty years with a count of 0 so the bars line up on the x-axis.
+home = g[g["gaintype"] == 1].groupby("year").size().reindex(years, fill_value=0)
+colo = g[g["gaintype"] == 0].groupby("year").size().reindex(years, fill_value=0)
+
+# Draw the bars
+fig, ax = plt.subplots(figsize=(11, 5))   # chart
+
+ax.bar(years, home, facecolor="white", edgecolor="black", hatch="////", linewidth=0.8,
+       label="Homeland acquisitions (national consolidation)")
+ax.bar(years, colo, bottom=home, facecolor="black", edgecolor="black",
+       label="Colonial acquisitions")
+
+# Leave empty space above the tallest bar for the text labels
+ymax = max((home + colo).max(), 1)   
+ax.set_ylim(0, ymax * 1.45)
+
+# Loss of Alsace-Lorraine
+ax.axvline(1871, color="black", linestyle="--", linewidth=1)
+ax.annotate('Alsace-Lorraine lost, 1871', (1871, ymax * 1.38), xytext=(-4, 0), textcoords="offset points",
+            fontsize=9, color="black", va="top", ha="right")
+
+#  Colonial acquisitions cluster from 1880 
+ax.axvline(1880, color="black", linestyle="--", linewidth=1)
+ax.annotate('Cluster of acquisitions\nbegins, 1880', (1880, ymax * 1.38), xytext=(4, 0), textcoords="offset points",
+            fontsize=9, color="black", va="top", ha="left")
+
+# Labels
+ax.set_xlabel("Year")
+ax.set_ylabel("Acquisitions")
+ax.set_title(f"France: national consolidation and colonial acquisitions ({START}–{END})")
+# Legend placed below the chart so it never covers the bars.
+ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2)
+ax.yaxis.set_major_locator(plt.MaxNLocator(integer=True))   # whole-number y-axis ticks
+ax.spines[["top", "right"]].set_visible(False)              # remove the top and right borders
+ax.yaxis.grid(True, color="0.85")                           # grey horizontal grid lines
+ax.set_axisbelow(True)                                     
+
+# Save and show 
+fig.tight_layout()                                          # trim white space
+fig.savefig("bw_france_consolidation_then_empire.png", dpi=200)   
+plt.show()                                                  # displays the chart
