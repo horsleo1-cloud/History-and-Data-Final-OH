@@ -1,65 +1,64 @@
-# Italy: national consolidation and colonial acquisitions, black and white.
+#  Imports
+import matplotlib.pyplot as plt   # draws the chart
 
-#  Imports 
-import matplotlib.pyplot as plt   # draws chart
-import numpy as np                # numbers
-import pandas as pd               # reads the CSV
+try:
+    from IPython import get_ipython
+    if get_ipython() is not None:
+        get_ipython().run_line_magic("matplotlib", "inline")
+except ImportError:
+    pass  
+import numpy as np                
+import pandas as pd               # reads and filters the CSV
 
-#  Settings and data file
-csv_file = "tc2018.csv"   #  data file path
-START, END = 1850, 1914   # first and last year shown on the chart
-GAINER = 325           # Correlates of War code for Italy (matches the gainer column)
+#  Settings
+csv_file = "tc2018.csv"   # file path
+START, END = 1816, 1914   # first and last year included
+UK, GERMANY = 200, 255    # Correlates of War codes for Britain and Germany
 
-#  Load the data 
+# Colors: Britain, Germany, Germany homeland
+BR, DE, DEH = "#b5462f", "#1f3b5c", "#a9bdd4"
+SOURCE = "Source: Author's calculations from the Correlates of War Territorial Change Dataset (Tir et al.)."
+plt.rcParams.update({"font.family": "serif", "font.size": 11})
+
+#  Load the data
 df = pd.read_csv(csv_file)
-
-for col in ("gainer", "gaintype", "procedur", "indep", "year"):
+for col in ("gainer", "gaintype", "year", "area"):
     df[col] = pd.to_numeric(df[col], errors="coerce")
+df.loc[df["area"] < 0, "area"] = np.nan        
+df = df[df["year"].between(START, END)].copy()
+df["decade"] = (df["year"] // 10) * 10
+
+decades = np.arange(START // 10 * 10, END // 10 * 10 + 1, 10)
+labels = [f"{d}s" for d in decades]            
+labels[-1] = f"{decades[-1]}–{str(END)[-2:]}"  
+x = np.arange(len(decades))
 
 
-g = df[(df["gainer"] == GAINER) & (df["indep"] == 0)
-       & df["procedur"].isin([1, 2, 3, 5, 6]) & df["year"].between(START, END)]
+def count(gainer, gaintype):
+    rows = df[(df["gainer"] == gainer) & (df["gaintype"] == gaintype)]
+    return rows.groupby("decade").size().reindex(decades, fill_value=0)
 
-
-years = np.arange(START, END + 1)
-
-home = g[g["gaintype"] == 1].groupby("year").size().reindex(years, fill_value=0)
-colo = g[g["gaintype"] == 0].groupby("year").size().reindex(years, fill_value=0)
-
-
-fig, ax = plt.subplots(figsize=(11, 5))   # one chart, 11 x 5 inches
-
-ax.bar(years, home, facecolor="white", edgecolor="black", hatch="////", linewidth=0.8,
-       label="Homeland acquisitions (national consolidation)")
-ax.bar(years, colo, bottom=home, facecolor="black", edgecolor="black",
-       label="Colonial acquisitions")
-
-
-ymax = max((home + colo).max(), 1)   # tallest stacked bar
-ax.set_ylim(0, ymax * 1.45)
-#annexation of Rome
-ax.axvline(1870, color="black", linestyle="--", linewidth=1)
-ax.annotate('Rome annexed, 1870', (1870, ymax * 1.38), xytext=(4, 0), textcoords="offset points",
-            fontsize=9, color="black", va="top", ha="left")
-
-#Main Colonial acktivities begin
-ax.axvline(1885, color="black", linestyle="--", linewidth=1)
-ax.annotate('Main colonial activity\nbegins, 1885', (1885, ymax * 1.38), xytext=(4, 0), textcoords="offset points",
-            fontsize=9, color="black", va="top", ha="left")
-
+#  Draw the chart
+w = 0.28
+fig, ax = plt.subplots(figsize=(9, 4.8))
+ax.bar(x - w, count(UK, 0), w, color=BR, label="Britain: colonial")
+ax.bar(x, count(GERMANY, 0), w, color=DE, label="Germany: colonial")
+ax.bar(x + w, count(GERMANY, 1), w, color=DEH, edgecolor=DE, hatch="//",
+       label="Germany: homeland (Europe)")
 
 #  Labels
-ax.set_xlabel("Year")
-ax.set_ylabel("Acquisitions")
-ax.set_title(f"Italy: national consolidation and colonial acquisitions ({START}–{END})")
-# Legend placed below the chart so it never covers the bars.
-ax.legend(frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2)
-ax.yaxis.set_major_locator(plt.MaxNLocator(integer=True))   # whole-number y-axis ticks
-ax.spines[["top", "right"]].set_visible(False)              # remove the top and right borders
-ax.yaxis.grid(True, color="0.85")                           # light grey horizontal grid lines
-ax.set_axisbelow(True)                                  
+ax.set_xticks(x)
+ax.set_xticklabels(labels, fontsize=9)
+ax.set_ylabel("Number of acquisitions")
+ax.set_title("Figure 1. Territorial acquisitions by decade, 1816–1914", loc="left", fontsize=12)
+ax.legend(frameon=False, fontsize=9)
 
-# Save and show
-fig.tight_layout()                                          # trim extra white space
-fig.savefig("bw_italy_consolidation_then_empire.png", dpi=200)   # saves a PNG next to the script
-plt.show()                                                  # displays the chart
+ax.spines[["top", "right"]].set_visible(False)   
+fig.text(0.01, 0.01, SOURCE, fontsize=8, style="italic")
+
+#  Save and show
+fig.tight_layout(rect=(0, 0.04, 1, 1))           
+fig.savefig("figure1_acquisitions_by_decade.png", dpi=300)
+plt.show()                                       
+
+
